@@ -42,6 +42,7 @@ module "week4" {
   lambda_name             = module.week2.lambda_name
   web_acl_name            = module.week2.web_acl_name
   report_lambda_name      = var.report_lambda_name
+  config_recorder_name    = var.config_recorder_name
   alert_email             = var.alert_email
   enable_conformance_pack = var.enable_conformance_pack
 }

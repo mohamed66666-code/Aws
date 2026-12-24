@@ -2,6 +2,13 @@ resource "aws_config_conformance_pack" "this" {
   count = var.enable_conformance_pack ? 1 : 0
   name  = "${var.name}-baseline"
 
+  lifecycle {
+    precondition {
+      condition     = var.config_recorder_name != ""
+      error_message = "The AWS Config recorder from Project 4 is required."
+    }
+  }
+
   template_body = yamlencode({
     Resources = {
       for key, rule in {

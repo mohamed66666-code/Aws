@@ -34,13 +34,9 @@ resource "aws_cloudwatch_event_rule" "app_incident" {
   })
 }
 
-data "aws_lambda_function" "report" {
-  function_name = var.report_lambda_name
-}
-
 resource "aws_cloudwatch_event_target" "report" {
   rule = aws_cloudwatch_event_rule.app_incident.name
-  arn  = data.aws_lambda_function.report.arn
+  arn  = "arn:aws:lambda:${var.region}:${var.account_id}:function:${var.report_lambda_name}"
 
   input_transformer {
     input_paths    = { time = "$.time" }

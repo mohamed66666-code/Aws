@@ -14,6 +14,8 @@ module "project5" {
   # Project 4: application security alarms generate an incident report.
   report_lambda_name = module.week3_enhancement.post_incident_report_lambda_name
 
+  config_recorder_name = module.week1_logging.config_recorder_name
+
   github_repository = var.project5_github_repository
   alert_email       = var.project5_alert_email
   enable_containers = var.project5_enable_containers

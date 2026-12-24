@@ -15,3 +15,7 @@ output "cloudtrail_kms_key_arn" {
   description = "KMS key ARN used to encrypt central CloudTrail logs and forensic evidence."
   value       = aws_kms_key.cloudtrail_key.arn
 }
+
+output "config_recorder_name" {
+  value = aws_config_configuration_recorder_status.recorder_status.name
+}

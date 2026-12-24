@@ -8,3 +8,4 @@ variable "web_acl_name" { type = string }
 variable "report_lambda_name" { type = string }
 variable "alert_email" { type = string }
 variable "enable_conformance_pack" { type = bool }
+variable "config_recorder_name" { type = string }

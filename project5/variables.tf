@@ -43,3 +43,4 @@ variable "create_guardduty_detector" {
   type        = bool
   default     = true
 }
+variable "config_recorder_name" { type = string }
