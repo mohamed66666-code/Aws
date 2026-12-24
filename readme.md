@@ -64,32 +64,11 @@ Direct Connect وGlobal Accelerator وCloudHSM وIdentity Center.
 
 ## 2. المعمارية
 
-```mermaid
-flowchart TB
-  Dev((Developer)) --> GH[GitHub Actions]
-  User((User)) --> WAF[AWS WAF]
-  subgraph P5[Project 5 - Application]
-    API[API Gateway + Cognito] --> L[Lambda]
-    L --> DB[(DynamoDB)]
-    ECR[ECR] --> ECS[ECS Fargate - optional]
-    BK[AWS Backup] -.-> DB
-  end
-  GH -->|OIDC| ECR
-  WAF --> API
-  subgraph NET[Projects 1 and 2 - Network]
-    V1[Project 1 VPC 10.40.0.0/16] <-->|VPC Peering| V2[Project 2 VPC 10.60.0.0/16]
-  end
-  ECS -.-> V2
-  L --> D[(Project 3 data bucket)]
-  subgraph P4[Project 4 - Detection and Response]
-    T[CloudTrail + Flow Logs + Config] --> S[(Central logs)] --> A[Athena]
-    I[Isolation Lambda] --> SSM[SSM evidence] --> E[(Evidence bucket)]
-    R[Report Lambda] --> E
-  end
-  NET --> T
-  D -. object events .-> T
-  WAF -. alarm .-> R
-```
+<p align="center">
+  <img src="docs/architecture.png" alt="AWS architecture of the five integrated projects" width="100%" />
+</p>
+
+الأيقونات الرمادية موجودة في الكود ومقفولة. ملف التعديل: [docs/architecture.drawio](docs/architecture.drawio).
 
 ## 3. الربط بين المشاريع
 
