@@ -1,0 +1,10 @@
+variable "name" { type = string }
+variable "account_id" { type = string }
+variable "region" { type = string }
+variable "table_arn" { type = string }
+variable "api_name" { type = string }
+variable "lambda_name" { type = string }
+variable "web_acl_name" { type = string }
+variable "report_lambda_name" { type = string }
+variable "alert_email" { type = string }
+variable "enable_conformance_pack" { type = bool }

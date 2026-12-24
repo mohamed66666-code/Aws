@@ -1,0 +1,79 @@
+# Copy to .github/workflows/secure-pipeline.yml
+# Repository variables needed: AWS_ROLE_ARN, ECR_REPOSITORY_URL. Optional: API_URL (enables DAST).
+# Optional secret DAST_TOKEN: a Cognito IdToken (valid 1 hour) for an authenticated scan.
+name: secure-pipeline
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secrets scan (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
+      - name: SAST (semgrep) and IaC scan (checkov)
+        run: |
+          mkdir -p reports
+          pipx run checkov -d project5 --soft-fail | tee reports/checkov.txt
+          set -o pipefail
+          pipx run semgrep scan --config p/python --config p/secrets --error project5 | tee reports/semgrep.txt
+      - name: SCA (pip-audit)
+        run: |
+          set -o pipefail
+          pipx run pip-audit -r project5/week3/app/requirements.txt 2>&1 | tee reports/pip-audit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-results
+          path: reports/
+
+  build-sign-push:
+    needs: scan
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: sigstore/cosign-installer@v3
+      - name: Build, push, sign
+        env:
+          IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
+          REPO: ${{ vars.ECR_REPOSITORY_URL }}
+        run: |
+          docker build -t "$IMAGE" project5/week3/app
+          docker push "$IMAGE"
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          cosign sign --yes "$DIGEST"
+
+  dast:
+    needs: build-sign-push
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: DAST (OWASP ZAP baseline)
+        env:
+          ZAP_AUTH_HEADER_VALUE: ${{ secrets.DAST_TOKEN }}
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm -e ZAP_AUTH_HEADER_VALUE -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "${{ vars.API_URL }}/notes" -I -r zap-report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-report
+          path: zap/
