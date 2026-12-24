@@ -1,4 +1,9 @@
 resource "aws_route_table" "public" {
+  # Peering routes are added separately with aws_route; do not let this resource remove them.
+  lifecycle {
+    ignore_changes = [route]
+  }
+
   vpc_id = aws_vpc.this.id
   route {
     cidr_block = "0.0.0.0/0"
