@@ -1,21 +1,87 @@
-# Project 2 — Secure AWS Network Architecture & Hybrid Connectivity
+# المشروع 2: أمن الشبكات والاتصال الهجين
 
-This is a child Terraform module intended to be copied into the existing Project 4 root as `project2/`. It deliberately contains **no provider block and no backend block**; it inherits the root AWS provider and Terraform state.
+شبكة متعددة الطبقات، وربطها بشبكات أخرى، وحماية أطرافها ومراقبتها.
 
-## File layout
+**دليل الحالة:** ✅ منشور واتأكدنا إنه شغال · 🟢 منشور ولسه ما اتجربش وظيفياً · ⚪ موجود في الكود ومقفول (ما اتجربش) · 📄 توثيق وتصميم فقط
 
-Each AWS service/resource family is kept in a separate `.tf` file under its corresponding week. Week 1 builds a separate VPC using `10.60.0.0/16` to avoid overlap with the existing Project 1 VPC (`10.40.0.0/16`) and Project 4 resources.
+## اللي بيعمله
 
-## Safe defaults
+| الأسبوع | المكوّن | الحالة | يتفعّل بـ |
+|---|---|---|---|
+| 1 | VPC `10.60.0.0/16` بـ public وprivate subnets | 🟢 | |
+| 1 | NACLs وSecurity Group للتطبيق، ودور EC2 مع SSM | 🟢 | |
+| 1 | NAT Gateway | ⚪ | `enable_nat_gateway` |
+| 1 | EC2 / Bastion | ⚪ | `enable_ec2`، `enable_bastion` |
+| 1 | ALB | ⚪ | `enable_alb` |
+| 1 | RDS | ⚪ | `enable_rds`، `db_password` |
+| 2 | VPC Peering | ✅ في المشروع الكامل · ⚪ لوحده | `enable_vpc_peering`، `peer_vpc_id`، `peer_vpc_cidr` |
+| 2 | S3 Gateway endpoint | 🟢 في المشروع الكامل · ⚪ لوحده | `enable_s3_endpoint` |
+| 2 | Interface endpoints | ⚪ | `enable_interface_endpoints` |
+| 2 | Transit Gateway | ⚪ | `enable_transit_gateway` |
+| 2 | Site-to-Site VPN | ⚪ | `enable_site_to_site_vpn`، `customer_gateway_ip`، `on_premises_cidr` |
+| 2 | Client VPN | ⚪ | `enable_client_vpn`، `server_certificate_arn` |
+| 3 | S3 origin خاص ومشفر، وCloudFront OAC | 🟢 | |
+| 3 | CloudFront | ⚪ | `enable_cloudfront` |
+| 3 | WAF | ⚪ | `enable_waf` |
+| 3 | Shield Advanced (اشتراك مكلف جداً) | ⚪ | `enable_shield_advanced` |
+| 3 | Route 53 record | ⚪ | `enable_route53_record` مع الـ zone والاسم وCloudFront |
+| 4 | Athena workgroup وlog group وtraffic mirror filter | 🟢 | |
+| 4 | VPC Flow Logs خاصة بالمشروع | ⚪ | `enable_flow_logs` |
+| 4 | Traffic Mirroring session | ⚪ | `enable_traffic_mirroring` مع ENI مصدر وtarget |
+| - | Direct Connect وGlobal Accelerator | 📄 | |
 
-The VPC foundation is created by default. Potentially chargeable or account-dependent resources are present in code but disabled by default: NAT Gateway, bastion/EC2, ALB, RDS, peering, interface endpoints, Transit Gateway, Site-to-Site VPN, Client VPN, CloudFront, WAF, Shield Advanced, Route 53 record, Flow Logs, and Traffic Mirroring. Direct Connect, Shield concepts, and Global Accelerator comparison are documented rather than provisioned.
+## الربط مع باقي المشاريع
+- Peering مع المشروع 1.
+- دور EC2 يقرأ ويكتب في bucket المشروع 3.
+- الـ private subnets تستقبل RDS المشروع 3 (اختياري).
+- سيرفر الاستجابة التجريبي للمشروع 4 وحاويات المشروع 5 تعمل داخل هذه الشبكة.
 
-Set flags in the root `terraform.tfvars` only after reviewing costs, prerequisites, and the plan. RDS requires a non-null `db_password`. VPN options require their respective customer gateway/certificate inputs. Traffic Mirroring requires existing source ENI and mirror target IDs.
+## المخرجات
+`vpc_id`، `vpc_cidr`، `public_subnet_ids`، `private_subnet_ids`، `application_security_group_id`، `ec2_role_name`، `vpc_peering_connection_id`، `alb_dns_name`، `cloudfront_domain_name`، `flow_log_id`.
 
-## Integration
+## طريقة التشغيل
 
-Add the module block shown in `INTEGRATION_SNIPPET.md` to the **root Project 4 `main.tf`**. The module defaults are internal to Project 2; root variables must be passed as shown in the snippet. Do not copy or replace `provider.tf`, `backend.tf`, `.terraform.lock.hcl`, or the existing state.
+### أ) ضمن المشروع الكامل (الطريقة المعتمدة)
+من الفولدر الرئيسي:
 
-## Validation
+```bash
+terraform init
+terraform plan
+terraform apply
+```
 
-Run `terraform fmt -recursive`, `terraform init`, `terraform validate`, and then inspect `terraform plan`. This package was generated without access to your AWS account or Terraform CLI validation; do not apply until validation and plan review are clean.
+لتفعيل خيار مقفول، أضفه داخل `module "project2"` في `main.tf` (ملف `terraform.tfvars` الرئيسي لا يصل لمتغيرات المشروع مباشرة).
+
+### ب) المشروع لوحده
+انسخ فولدر `project2` لمكان **خارج** المستودع، وافتح PowerShell داخل النسخة:
+
+```powershell
+Set-Content provider.tf 'provider "aws" { region = "us-east-1" }' -Encoding ascii
+```
+
+```powershell
+Copy-Item terraform.tfvars.example terraform.tfvars
+```
+
+عدّل `terraform.tfvars` ثم:
+
+```powershell
+terraform init
+```
+
+```powershell
+terraform apply
+```
+
+وبعد الانتهاء:
+
+```powershell
+terraform destroy
+```
+
+- الإعداد الافتراضي ينشئ **30 resource** (حسب `terraform plan` بتاريخ 2026-12-24). التشغيل المنفرد اتجرب بـ `plan` فقط، وليس `apply`.
+- الـ state هنا محلي داخل النسخة، فلا تمسحها قبل `destroy`.
+- **لا تشغّله لوحده والمشروع الكامل منشور في نفس الحساب**، لأن أسماء الموارد ستتعارض.
+
+## المستندات
+في [docs](docs): معمارية الشبكة، الاتصال الهجين، أمن الأطراف، المراقبة والاستجابة.

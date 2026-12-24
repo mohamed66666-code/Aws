@@ -1,38 +1,74 @@
-# Project 5: Secure Cloud Applications, DevOps and Compliance by Design
+# المشروع 5: أمن التطبيقات وDevSecOps والامتثال
 
-| Week | What is deployed | Folder |
+تطبيق ملاحظات (API) محمي، مع pipeline أمني، وامتثال واستمرارية.
+
+**دليل الحالة:** ✅ منشور واتأكدنا إنه شغال · 🟢 منشور ولسه ما اتجربش وظيفياً · ⚪ موجود في الكود ومقفول (ما اتجربش) · 📄 توثيق وتصميم فقط
+
+## اللي بيعمله
+
+| الأسبوع | المكوّن | الحالة |
 |---|---|---|
-| 1 | GitHub OIDC role, pipeline (gitleaks, Semgrep, Checkov, pip-audit, cosign, ZAP) | week1 |
-| 2 | REST API, Lambda, Cognito, DynamoDB, WAF, throttling | week2 |
-| 3 | ECR, Secrets Manager, ECS cluster; Fargate service (optional) | week3 |
-| 4 | AWS Backup, conformance pack, alarm, SNS, dashboard, incident report | week4 |
+| 1 | دخول GitHub على AWS عبر OIDC | ✅ |
+| 1 | pipeline: ‏scan ثم build وpush وتوقيع ثم DAST | ✅ المراحل الثلاث نجحت |
+| 2 | REST API وLambda وDynamoDB وCognito | ✅ |
+| 2 | WAF ضد SQL injection وXSS | ✅ |
+| 2 | صلاحيات `reader` | ✅ |
+| 2 | صلاحيات `admin` وقواعد صاحب البيانات | 🟢 |
+| 3 | ECR وECS cluster وSecrets Manager | 🟢 |
+| 3 | خدمة Fargate مع X-Ray | ⚪ `project5_enable_containers` |
+| 3 | GuardDuty Runtime Monitoring | ⚪ `project5_enable_runtime_monitoring` |
+| 4 | AWS Backup (لم تُجرّب الاستعادة) | 🟢 |
+| 4 | conformance pack وdashboard | 🟢 |
+| 4 | إنذار WAF وتقرير الحادث، وتنبيه البريد | 🟢 |
 
-## Add to the project
-Put `project5/` and `project5.tf` beside `main.tf`, then `terraform init`, `terraform plan`, `terraform apply`.
+## الملفات
+- `week1/`: دور OIDC وملف الـ pipeline.
+- `week2/`: الـ API وCognito وLambda وWAF، والاختبارات في `tests/`.
+- `week3/`: التطبيق والـ Dockerfile وECS.
+- `week4/`: الـ backup والمراقبة والامتثال.
+- `scripts/`: اختبار الـ API وجمع الأدلة.
 
-## Test the API (week 2)
-1. In the Cognito console create a user with your email, set a permanent password, add it to group `reader`.
-2. Get the IdToken (enter your own password):
-   `$r = aws cognito-idp initiate-auth --client-id <client_id> --auth-flow USER_PASSWORD_AUTH --auth-parameters "USERNAME=<email>,PASSWORD=<password>" | ConvertFrom-Json`
-3. `.\project5\week2\tests\api_tests.ps1 -ApiUrl <project5_api_url> -Token $r.AuthenticationResult.IdToken`
+## طريقة التشغيل
+المشروع 5 يعتمد على المشاريع 1 إلى 4 (الشبكة، bucket البيانات، Lambda التقرير، AWS Config). نشره مع ما يعتمد عليه من الفولدر الرئيسي:
 
-## Pipeline (week 1)
-1. Add `project5_github_repository = "owner/repo"` to `terraform.tfvars` and apply.
-2. Copy `week1/pipeline/secure-pipeline.yml` to `.github/workflows/`.
-3. Set repository variables `AWS_ROLE_ARN`, `ECR_REPOSITORY_URL`, `API_URL` from the Terraform outputs.
-
-## Containers (week 3)
-1. Set the secret: `aws secretsmanager put-secret-value --secret-id secure-app/service --secret-string <value>`
-2. Let the pipeline push the image (tag = commit SHA).
-3. In `terraform.tfvars`: `project5_enable_containers = true` and `project5_image_tag = "<sha>"`, then apply.
-
-## Documents
-`docs/THREAT_MODEL.md` and `docs/COMPLIANCE_AND_DR.md`. Test results and screenshots are for the team to record.
-
-## Billable switches (terraform.tfvars)
-```hcl
-project5_enable_containers         = true   # after the first image is pushed
-project5_image_tag                 = "<commit sha>"
-project5_enable_runtime_monitoring = true   # GuardDuty Runtime Monitoring
+```powershell
+terraform apply "-target=module.project5"
 ```
-GuardDuty creates its own VPC endpoint for the agent; after `terraform destroy`, check for a leftover endpoint and security group.
+
+الخطة وقت التجربة: 75 resource (بـ `plan` فقط). للمشروع الكامل استخدم `terraform apply` بدون `-target`.
+
+قبلها اكتب في `terraform.tfvars`:
+
+```hcl
+project5_github_repository = "owner/repo"
+```
+
+لو GitHub يرسل أرقاماً في الهوية فالصيغة `owner@OWNER_ID/repo@REPO_ID`.
+
+### الـ pipeline
+1. الملف موجود في `.github/workflows/secure-pipeline.yml`.
+2. أضف متغيرات GitHub: ‏`AWS_ROLE_ARN` و`ECR_REPOSITORY_URL` و`API_URL` من `terraform output`.
+3. اعمل `push` على `main`.
+
+### اختبار الـ API
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\project5\scripts\test_project5.ps1
+```
+
+المتوقع 8 `PASS`.
+
+### الـ containers (اختياري وبتكلفة)
+
+```powershell
+aws secretsmanager put-secret-value --region us-east-1 --secret-id secure-app/service --secret-string (Read-Host "Secret value")
+```
+
+ثم في `terraform.tfvars` ضع `project5_enable_containers = true` و`project5_image_tag = "<commit-sha>"` وشغّل `terraform apply`.
+
+## المستندات
+في [docs](docs). ملفا `SECURITY_REPORT.md` و`RESILIENCE_TEST.md` قوالب فيها خانات تحتاج تعبئة بنتائج الاختبار.
+
+## ملاحظات
+- Checkov تنبيه فقط ولا يوقف الـ pipeline.
+- بعد `destroy` راجع أي VPC endpoint أنشأه GuardDuty لو كان مفعّلاً.
