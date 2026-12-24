@@ -1,0 +1,16 @@
+# Evidence collection checklist
+- [ ] `aws sts get-caller-identity` (redact account number)
+- [ ] Terraform `fmt`, `validate`, reviewed `plan`, and `apply` output
+- [ ] Budget and alert subscription confirmation
+- [ ] Organization OU/member account view, only if actually created
+- [ ] Root MFA and no-root-access-key evidence
+- [ ] IAM role trust/policy/boundary and Access Analyzer findings
+- [ ] Cross-account AssumeRole test (two accounts required)
+- [ ] Identity Center assignments / SAML test (if configured)
+- [ ] VPC/subnet/route table/IGW/NAT/endpoint inventory
+- [ ] SG/NACL rules and positive/negative connectivity tests
+- [ ] Flow Logs delivery and query evidence
+- [ ] Config rule compliance results
+- [ ] Security Hub standards and GuardDuty detector/findings (if enabled)
+- [ ] SCP attachments and policy simulation (Organizations only)
+- [ ] Final report with deployed vs design-only status and cost estimate

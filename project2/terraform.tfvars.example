@@ -1,0 +1,18 @@
+# Safe baseline: leave all optional/cost-bearing services disabled.
+# enable_nat_gateway = false
+# enable_ec2 = false
+# enable_alb = false
+# enable_rds = false
+# enable_vpc_peering = false
+# enable_interface_endpoints = false
+# enable_transit_gateway = false
+# enable_site_to_site_vpn = false
+# enable_client_vpn = false
+# enable_cloudfront = false
+# enable_waf = false
+# enable_shield_advanced = false
+# enable_route53_record = false
+# enable_flow_logs = false
+# enable_traffic_mirroring = false
+
+# on_premises_cidr = "192.168.0.0/16"

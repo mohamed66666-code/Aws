@@ -1,0 +1,22 @@
+# Optional features are disabled by default.
+enable_access_point      = false
+enable_access_analyzer   = false
+enable_kms               = false
+enable_kms_rotation      = true
+enable_encrypted_ebs     = false
+enable_dynamodb          = false
+enable_glacier_vault     = false
+enable_encrypted_rds     = false
+enable_acm_certificate   = false
+enable_secret            = false
+enable_secure_parameter  = false
+enable_api_waf           = false
+enable_macie             = false
+enable_macie_job         = false
+
+# Required only when enabling related features:
+# domain_name       = "app.example.com"
+# route53_zone_id   = "Z0123456789EXAMPLE"
+# db_subnet_ids     = ["subnet-...", "subnet-..."]
+# db_password       = "provide-through-a-secure-variable-source"
+# secure_parameter_value = "provide-through-a-secure-variable-source"

@@ -1,0 +1,15 @@
+project_name="secure-landing-zone"
+environment="lab"
+budget_limit=10
+budget_email="your-email@example.com"
+enable_organizations=false
+enable_iam_user_lab=false
+enable_nat_gateway=false
+enable_flow_logs=false
+enable_s3_endpoint=true
+enable_ssm_endpoints=false
+enable_config_rules=false
+enable_security_hub=false
+enable_guardduty=false
+enable_org_cloudtrail=false
+enable_scp_guardrails=false
