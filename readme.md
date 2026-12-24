@@ -1,36 +1,58 @@
-# AWS Secure Cloud Platform — مشروع التخرج (Digital Egypt Pioneers)
+# AWS Secure Cloud Platform
 
-خمسة مشاريع أمنية على AWS، مبنية بـ **Terraform** ومربوطة ببعضها في نشر واحد (حساب واحد، region `us-east-1`، وstate واحد).
+مشروع التخرج ضمن **Digital Egypt Pioneers**: منصة أمنية على AWS من خمسة مشاريع، مبنية بالكامل بـ **Terraform** ومربوطة ببعضها في نشر واحد (حساب واحد، region `us-east-1`، وstate واحد).
 
-## 1. المشاريع
+## المحتويات
 
-| # | المشروع | المحتوى المنشور بالإعداد الافتراضي | الفولدر |
+1. [نظرة عامة](#1-نظرة-عامة)
+2. [المعمارية](#2-المعمارية)
+3. [الربط بين المشاريع](#3-الربط-بين-المشاريع)
+4. [المشروع 1: الحوكمة والشبكة](#4-المشروع-1-الحوكمة-والهوية-والشبكة-الأساسية)
+5. [المشروع 2: أمن الشبكات](#5-المشروع-2-أمن-الشبكات)
+6. [المشروع 3: حماية البيانات](#6-المشروع-3-حماية-البيانات)
+7. [المشروع 4: كشف التهديدات والاستجابة](#7-المشروع-4-كشف-التهديدات-والاستجابة-للحوادث)
+8. [المشروع 5: أمن التطبيقات وDevSecOps](#8-المشروع-5-أمن-التطبيقات-وdevsecops)
+9. [المتطلبات والإعدادات](#9-المتطلبات-والإعدادات)
+10. [النشر](#10-النشر)
+11. [الاختبار](#11-الاختبار)
+12. [حل المشاكل](#12-حل-المشاكل)
+13. [التكلفة والتنظيف](#13-التكلفة-والتنظيف)
+14. [هيكل المستودع](#14-هيكل-المستودع)
+15. [الحدود الحالية](#15-الحدود-الحالية)
+
+## 1. نظرة عامة
+
+| # | المشروع | الهدف | الفولدر |
 |---|---|---|---|
-| 1 | الحوكمة والشبكة الأساسية | VPC بأربع subnets، NACLs وSecurity Group، IAM roles وpassword policy، Access Analyzer، Budget | `project1/` |
-| 2 | أمن الشبكات | VPC ثانية، VPC Peering مع المشروع 1، S3 endpoint، NACLs، Athena workgroup | `project2/` |
-| 3 | حماية البيانات | S3 bucket للبيانات: تشفير، versioning، lifecycle، منع الوصول العام | `project3/` |
-| 4 | كشف التهديدات والاستجابة للحوادث | CloudTrail، Config، Flow Logs، Athena، أدلة جنائية، عزل EC2، تقرير الحادث | `modules/` |
-| 5 | أمن التطبيقات وDevSecOps | API محمي، pipeline أمني، ECR وECS، backup، conformance pack، dashboard | `project5/` |
-
-الموارد الاختيارية في فولدرات `project1` و`project2` و`project3` تتفعّل من متغيرات كل مشروع، ومعظمها مقفول لتقليل التكلفة. وحدة `modules/week2` (خدمات كشف التهديدات) موجودة لكن استدعاءها معلّق في `main.tf`.
+| 1 | الحوكمة والهوية | أساس الحساب: IAM وشبكة مقسمة وميزانية | `project1/` |
+| 2 | أمن الشبكات | عزل الطبقات والربط بين الشبكات وحماية الأطراف | `project2/` |
+| 3 | حماية البيانات | تشفير البيانات وتصنيفها والتحكم في الوصول | `project3/` |
+| 4 | كشف التهديدات والاستجابة | تسجيل وتحليل وعزل وأدلة وتقارير | `modules/` |
+| 5 | أمن التطبيقات | تطبيق آمن وpipeline وامتثال واستمرارية | `project5/` |
 
 ## 2. المعمارية
 
 ```mermaid
-flowchart LR
-  GH[GitHub Actions] -->|OIDC| ECR
-  User((User)) --> WAF --> API[API Gateway + Cognito]
-  subgraph P5[Project 5]
-    ECR[ECR / ECS]
-    API --> L[Lambda] --> DB[(DynamoDB)]
+flowchart TB
+  Dev((Developer)) --> GH[GitHub Actions]
+  User((User)) --> WAF[AWS WAF]
+  subgraph P5[Project 5 - Application]
+    API[API Gateway + Cognito] --> L[Lambda]
+    L --> DB[(DynamoDB)]
+    ECR[ECR] --> ECS[ECS Fargate - optional]
+    BK[AWS Backup] -.-> DB
   end
-  subgraph NET[Projects 1 + 2]
-    V1[VPC 10.40.0.0/16] <-->|Peering| V2[VPC 10.60.0.0/16]
+  GH -->|OIDC| ECR
+  WAF --> API
+  subgraph NET[Projects 1 and 2 - Network]
+    V1[Project 1 VPC 10.40.0.0/16] <-->|VPC Peering| V2[Project 2 VPC 10.60.0.0/16]
   end
+  ECS -.-> V2
   L --> D[(Project 3 data bucket)]
-  subgraph P4[Project 4]
-    T[CloudTrail + Flow Logs] --> S[(Central logs)]
-    IR[Isolation Lambda] --> R[Report Lambda] --> E[(Evidence bucket)]
+  subgraph P4[Project 4 - Detection and Response]
+    T[CloudTrail + Flow Logs + Config] --> S[(Central logs)] --> A[Athena]
+    I[Isolation Lambda] --> SSM[SSM evidence] --> E[(Evidence bucket)]
+    R[Report Lambda] --> E
   end
   NET --> T
   D -. object events .-> T
@@ -41,130 +63,225 @@ flowchart LR
 
 | من | إلى | الربط |
 |---|---|---|
-| 1 | 2 | VPC Peering، مع السماح للشبكة المقابلة في NACLs وSecurity Groups |
+| 1 | 2 | VPC Peering بطرق في الاتجاهين، والسماح للشبكة المقابلة في NACLs وSecurity Groups |
 | 2 | 3 | دور EC2 في المشروع 2 يقرأ ويكتب في bucket البيانات |
-| 1، 2 | 4 | VPC Flow Logs تروح للسجلات المركزية |
+| 2 | 3 | قاعدة RDS المشفرة (اختيارية) تنشأ في الـ private subnets للمشروع 2 |
+| 1، 2 | 4 | VPC Flow Logs إلى السجلات المركزية |
 | 3 | 4 | CloudTrail يسجل عمليات الملفات في bucket البيانات |
-| 1 | 4 | دور المراجعة (audit) يقرأ السجلات المركزية |
-| 4 | 2 | سيرفر تجريبي للاستجابة داخل شبكة المشروع 2، ومجموعة عزل في نفس الـ VPC |
+| 1 | 4 | دور المراجعة (audit) يقرأ السجلات المركزية ويفك تشفيرها |
+| 4 | 2 | سيرفر استجابة تجريبي داخل شبكة المشروع 2، ومجموعة عزل في نفس الـ VPC |
 | 5 | 2 | خدمة ECS تعمل داخل شبكة المشروع 2 (عند تفعيل الـ containers) |
 | 5 | 3 | الـ API يصدّر البيانات إلى bucket المشروع 3 |
 | 5 | 4 | إنذار الـ WAF يشغّل Lambda تقرير الحادث، والـ conformance pack يعتمد على AWS Config |
 
-التفاصيل في [INTEGRATION_ARCHITECTURE.md](INTEGRATION_ARCHITECTURE.md)، وخطوات اختبار الربط في [INTEGRATION_TEST_PLAN.md](INTEGRATION_TEST_PLAN.md).
+مراجع: [INTEGRATION_ARCHITECTURE.md](INTEGRATION_ARCHITECTURE.md) و[INTEGRATION_TEST_PLAN.md](INTEGRATION_TEST_PLAN.md).
 
-## 4. الاستجابة للحوادث (المشروع 4)
+## 4. المشروع 1: الحوكمة والهوية والشبكة الأساسية
+
+| الأسبوع | الموضوع | المحتوى |
+|---|---|---|
+| 1 | أساس الحساب | AWS Budget، وAWS Organizations وOUs (اختياري) |
+| 2 | الهوية | IAM groups وroles وpolicies، password policy، Access Analyzer |
+| 3 | الشبكة | VPC بأربع subnets، route tables، NACLs، Security Group، S3 endpoint، NAT وFlow Logs (اختياري) |
+| 4 | الرقابة | Security Hub وGuardDuty وConfig rules وCloudTrail وSCP (اختياري) |
+
+المستندات في [project1/docs](project1/docs): هيكل الحسابات، مكتبة سياسات IAM، تصميم الشبكة، مراجعة الصلاحيات، والحوكمة والامتثال.
+
+## 5. المشروع 2: أمن الشبكات
+
+| الأسبوع | الموضوع | المحتوى |
+|---|---|---|
+| 1 | الشبكة متعددة الطبقات | VPC، public وprivate subnets، NACLs، Security Groups، وEC2 وALB وRDS وNAT (اختياري) |
+| 2 | الاتصال | VPC Peering مفعّل، وTransit Gateway وSite-to-Site VPN وClient VPN وinterface endpoints (اختياري) |
+| 3 | حماية الأطراف | S3 origin خاص ومشفر، وCloudFront وWAF وShield وRoute 53 (اختياري) |
+| 4 | المراقبة | Athena workgroup وlog group، وFlow Logs وTraffic Mirroring (اختياري) |
+
+المستندات في [project2/docs](project2/docs): معمارية الشبكة، الاتصال الهجين، أمن الأطراف، والمراقبة والاستجابة.
+
+## 6. المشروع 3: حماية البيانات
+
+| الأسبوع | الموضوع | المحتوى |
+|---|---|---|
+| 1 | تخزين آمن | S3 بتشفير وversioning وlifecycle ومنع الوصول العام وbucket policy، وAccess Point (اختياري) |
+| 2 | التشفير | KMS وEBS وRDS وDynamoDB وGlacier (اختياري) |
+| 3 | الأسرار والنقل | Secrets Manager وParameter Store وACM وWAF (اختياري) |
+| 4 | اكتشاف البيانات الحساسة | Amazon Macie (اختياري) |
+
+المستندات في [project3/docs](project3/docs): تصنيف البيانات، مصفوفة الامتثال (GDPR وHIPAA وPCI DSS)، هيكل مفاتيح KMS، DLP، وسجل المخاطر.
+
+## 7. المشروع 4: كشف التهديدات والاستجابة للحوادث
 
 **LOG → ANALYZE → INVESTIGATE → CONTAIN → PRESERVE → REPORT**
 
-- **العزل:** حدث `IsolateEC2` (المصدر `depi.ir.containment`) يشغّل Lambda تطلب جمع معلومات النظام عبر SSM، ثم تنقل السيرفر إلى مجموعة عزل بلا أي قواعد دخول أو خروج.
-- **التقرير:** حدث `ContainmentCompleted` يشغّل Lambda تحفظ تقرير Markdown في bucket الأدلة.
-- **العزل اليدوي:** `modules/week3/containment_forensics.sh` يأخذ EBS snapshots، ويعزل السيرفر، ويمكنه تعطيل Access Key.
-- **الحدود:** جمع المعلومات لا يشمل RAM dump. الربط التلقائي مع GuardDuty متاح عبر `enable_guardduty_auto_response` ومقفول افتراضياً.
+| المرحلة | المحتوى |
+|---|---|
+| Week 1 | CloudTrail متعدد المناطق بتشفير KMS، AWS Config، VPC Flow Logs، ALB وS3 access logs، Athena وGlue، وإنذار لمحاولات الوصول المرفوضة |
+| Week 2 | GuardDuty وDetective وInspector وMacie وSecurity Hub: الكود موجود في `modules/week2` **لكن استدعاءه معلّق** |
+| Week 3 | سيرفر محاكاة، جمع معلومات النظام عبر SSM قبل العزل، وسكربت `containment_forensics.sh` |
+| Week 3+ | bucket للأدلة، وLambda لتقرير ما بعد الحادث |
+| Week 4 | SOAR: EventBridge وLambda للعزل، وSSM runbook لأخذ EBS snapshots |
 
-## 5. أمن التطبيقات (المشروع 5)
+### مسار العزل
+حدث `IsolateEC2` (المصدر `depi.ir.containment`) ← Lambda ← طلب جمع الأدلة عبر SSM ← نقل السيرفر إلى مجموعة عزل بلا قواعد دخول أو خروج.
 
-- **الـ API:** ‏Cognito بمجموعتي `admin` و`reader`، صلاحيات حسب الدور وصاحب البيانات، تحقق من المدخلات، WAF، وthrottling.
-- **الـ pipeline:** ‏gitleaks وCheckov (تنبيه فقط) وSemgrep وpip-audit، ثم بناء الـ image وتوقيعها بـ cosign، ثم فحص ZAP. الدخول على AWS عبر OIDC من غير مفاتيح محفوظة.
-- **الاستمرارية:** ‏AWS Backup وconformance pack وdashboard وتنبيهات SNS.
+### مسار التقرير
+حدث `ContainmentCompleted` ← Lambda ← تقرير Markdown في فولدر `reports/` داخل bucket الأدلة.
 
-التفاصيل والمستندات في [project5/README.md](project5/README.md) و`project5/docs/`.
+الرد التلقائي على GuardDuty متاح بالمتغير `enable_guardduty_auto_response` ومقفول افتراضياً.
 
-## 6. المتطلبات والنشر
+## 8. المشروع 5: أمن التطبيقات وDevSecOps
 
-Terraform وAWS CLI وبيانات دخول AWS بالصلاحيات اللازمة. الـ backend في `backend.tf` يشير إلى S3 bucket موجود مسبقاً، فغيّره لو هتنشر على حساب آخر.
+| الأسبوع | الموضوع | المحتوى |
+|---|---|---|
+| 1 | SDLC آمن | pipeline على GitHub Actions، ودخول AWS عبر OIDC من غير مفاتيح محفوظة |
+| 2 | أمن الـ API | REST API وLambda وCognito وDynamoDB، وWAF وthrottling وتحقق من المدخلات |
+| 3 | الـ containers والأسرار | ECR بـ tags ثابتة، Secrets Manager، ECS cluster، وFargate مع X-Ray (اختياري)، وGuardDuty Runtime Monitoring (اختياري) |
+| 4 | الامتثال والاستمرارية | AWS Backup، conformance pack، إنذار وSNS وdashboard |
 
-ملف `terraform.tfvars` (لا يُرفع على Git):
+**الصلاحيات:** مجموعتان `admin` و`reader`، مع قواعد حسب الدور (RBAC) وحسب صاحب البيانات (ABAC). إنشاء المستخدمين للـ admin فقط.
+
+**مراحل الـ pipeline:**
+1. `scan`: ‏gitleaks للأسرار، Semgrep للكود، Checkov للبنية (تنبيه فقط)، pip-audit للمكتبات.
+2. `build-sign-push`: بناء الـ image ورفعها على ECR وتوقيعها بـ cosign (على `main` فقط).
+3. `dast`: فحص OWASP ZAP للـ API.
+
+المستندات في [project5/docs](project5/docs): المعمارية، نموذج التهديدات، الامتثال والتعافي، خطة الأسرار، تقرير الأمان، اختبار التحمل، والدروس المستفادة.
+
+## 9. المتطلبات والإعدادات
+
+- Terraform وAWS CLI وGit، وبيانات دخول AWS بالصلاحيات اللازمة.
+- الـ backend في `backend.tf` يشير إلى S3 bucket موجود مسبقاً. للنشر على حساب آخر غيّر اسمه.
+
+### المتغيرات الرئيسية
+
+| المتغير | الافتراضي | الوظيفة |
+|---|---|---|
+| `enable_integrated_vpc_flow_logs` | `true` | Flow Logs لشبكتي المشروع 1 و2 |
+| `enable_project3_s3_data_events` | `true` | تسجيل عمليات ملفات المشروع 3 |
+| `enable_integrated_ir_target` | `true` | سيرفر استجابة داخل المشروع 2 |
+| `enable_guardduty` | `false` | تفعيل GuardDuty |
+| `enable_guardduty_auto_response` | `false` | عزل تلقائي من تنبيهات GuardDuty |
+| `enable_project3_encrypted_rds` | `false` | قاعدة RDS مشفرة (تحتاج `project3_db_password`) |
+| `project5_github_repository` | فارغ | الـ repo المسموح له برفع الـ images |
+| `project5_alert_email` | فارغ | بريد تنبيهات التطبيق |
+| `project5_enable_containers` | `false` | تشغيل خدمة Fargate |
+| `project5_image_tag` | `v1` | رقم الـ image المطلوب تشغيلها |
+| `project5_enable_runtime_monitoring` | `false` | GuardDuty Runtime Monitoring |
+
+باقي خيارات المشاريع 1 و2 و3 تتفعّل بإضافة المتغير داخل الـ `module` الخاص بها في `main.tf`.
+
+## 10. النشر
+
+**1. ملف `terraform.tfvars`** (لا يُرفع على Git):
 
 ```hcl
-project5_github_repository = "owner@OWNER_ID/repo@REPO_ID"
+project5_github_repository = "owner/repo"
 ```
 
-الصيغة لازم تطابق الـ `sub` الذي يرسله GitHub. في بعض الحسابات يكون `owner/repo` فقط، ولو فشل الدخول تظهر القيمة الفعلية في CloudTrail ضمن حدث `AssumeRoleWithWebIdentity`.
+لو GitHub في حسابك يرسل أرقاماً في الهوية، فاكتبها بالصيغة `owner@OWNER_ID/repo@REPO_ID`.
+
+**2. النشر:**
 
 ```bash
 terraform init
+terraform validate
 terraform plan
 terraform apply
 ```
 
-متغيرات الـ repository في GitHub، وقيمها من `terraform output`:
+**3. متغيرات GitHub** (من `Settings` ← `Secrets and variables` ← `Actions`):
 
-| المتغير | الـ output |
+| المتغير | قيمته من `terraform output` |
 |---|---|
 | `AWS_ROLE_ARN` | `project5_github_role_arn` |
 | `ECR_REPOSITORY_URL` | `project5_ecr_repository_url` |
 | `API_URL` | `project5_api_url` |
 
-## 7. الاختبار
+**4. تشغيل الـ pipeline** بعمل `push` على `main`.
 
-اختبارات أمان الـ API (تنشئ مستخدم `reader` تجريبي):
+**5. الـ containers (اختياري):** ضع قيمة السر، ثم فعّل الخدمة برقم الـ commit الذي رفعه الـ pipeline:
+
+```bash
+aws secretsmanager put-secret-value --secret-id secure-app/service --secret-string "<value>"
+```
+
+```hcl
+project5_enable_containers = true
+project5_image_tag         = "<commit-sha>"
+```
+
+ثم `terraform apply`.
+
+## 11. الاختبار
+
+### أمن الـ API
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\project5\scripts\test_project5.ps1
 ```
 
-تغطي: الطلب بدون دخول، token مزيف، القراءة والإنشاء، حقل زائد، SQL injection، XSS، ومنع الحذف على `reader`.
+| الاختبار | المتوقع |
+|---|---|
+| طلب بدون دخول | 401 |
+| token مزيف | 401 |
+| قراءة بمستخدم صحيح | 200 |
+| إنشاء صحيح | 201 |
+| حقل زائد | 400 |
+| SQL injection | 403 |
+| XSS | 403 |
+| حذف بصلاحية `reader` | 403 |
 
-اختبار العزل (يقطع شبكة السيرفر المحدد، فاستخدم سيرفر المعمل فقط):
+النتيجة تُحفظ في `project5/docs/evidence/api_tests.txt`.
+
+### عزل السيرفر
+يقطع شبكة السيرفر المحدد، فاستخدم سيرفر المعمل فقط (`terraform output integrated_ir_target_instance_id`):
 
 ```bash
 aws events put-events --region us-east-1 --entries '[{"Source":"depi.ir.containment","DetailType":"IsolateEC2","Detail":"{\"instance_id\":\"<instance-id>\"}"}]'
 ```
 
-## 8. التكلفة والتنظيف
+### التنبيه وتقرير الحادث
+شغّل اختبار الـ API عدة مرات متتالية ليتجاوز عدد الطلبات المحظورة 5 خلال 5 دقائق، ثم ابحث عن التقرير في `reports/` داخل bucket الأدلة.
 
-بعض الموارد تُحاسب طوال تشغيلها (EC2 وWAF وKMS وAWS Config وغيرها). احفظ الأدلة والتقارير أولاً ثم:
+### الربط
+اتبع [INTEGRATION_TEST_PLAN.md](INTEGRATION_TEST_PLAN.md).
+
+## 12. حل المشاكل
+
+| المشكلة | السبب | الحل |
+|---|---|---|
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | اسم الـ repo لا يطابق الهوية المرسلة | راجع قيمة `sub` في CloudTrail وضعها في `project5_github_repository` |
+| `a secret with this name is already scheduled for deletion` | حُذف السر خلال آخر 7 أيام | `aws secretsmanager restore-secret` ثم `terraform import` |
+| `BucketNotEmpty` أثناء `destroy` | الـ bucket فيه ملفات أو versions | احفظ ما تحتاجه ثم احذف كل الـ versions |
+| `InvalidPasswordException` | كلمة المرور لا تطابق السياسة | 14 حرفاً على الأقل بحروف كبيرة وصغيرة وأرقام ورموز |
+| `EntityAlreadyExists` لمزود OIDC | المزود موجود في الحساب | أضف `create_github_oidc_provider = false` داخل `module "project5"` |
+
+## 13. التكلفة والتنظيف
+
+موارد مثل EC2 وWAF وKMS وAWS Config وBackup تُحاسب طوال تشغيلها. احفظ الأدلة والتقارير أولاً ثم:
 
 ```bash
 terraform destroy
 ```
 
-لو توقف الحذف على S3 bucket غير فارغ، احذف كل الـ object versions منه بعد التأكد أنك لا تحتاجها. ولو أعدت النشر خلال 7 أيام ووجدت الـ secret مجدولاً للحذف، استرجعه بـ `restore-secret` ثم `terraform import`.
-
-## 9. هيكل المستودع
+## 14. هيكل المستودع
 
 ```text
-├── main.tf, integration.tf, project5.tf   # تجميع المشاريع والربط بينها
-├── variables.tf, outputs.tf, provider.tf, backend.tf, versions.tf, state_migrations.tf
-├── modules/week1..week4                   # المشروع 4
-├── project1/  project2/  project3/        # كل مشروع: week1..week4 و docs
-├── project5/                              # week1..week4 و docs و scripts
+├── main.tf              # تجميع المشاريع
+├── integration.tf       # صلاحيات الربط بين المشاريع
+├── project5.tf          # ربط المشروع 5
+├── variables.tf  outputs.tf  provider.tf  backend.tf  versions.tf  state_migrations.tf
+├── modules/week1..week4 # المشروع 4
+├── project1/  project2/  project3/   # week1..week4 و docs
+├── project5/            # week1..week4 و docs و scripts
 └── .github/workflows/secure-pipeline.yml
 ```
 
----
+## 15. الحدود الحالية
 
-## 👥 رابعاً: أعضاء الفريق ومسؤوليات كل عضو
-
-تم توزيع العمل بنظام **الملكية المستمرة للمجال التقني** مع **قيادة أسبوعية** لضمان التكامل التام بين جميع أجزاء المشروع:
-
-### 1. مروان سعداوي — مهندس معمارية الأمان ومسؤول الـ Logging *(قائد الأسبوع 1)*
-* **ماذا عمل:** صمّم البنية التحتية لتسجيل الأحداث وحمايتها (`Central Log Bucket` و `KMS`)، وفعّل معايير الامتثال في `Security Hub`، ونفّذ سيناريو احتواء `Public S3 Bucket`، وصمّم معمارية الأتمتة `SOAR` وكتب الملخص التنفيذي.
-* **التقنيات المستخدمة:** `AWS Organizations`, `CloudTrail`, `S3`, `KMS`, `IAM`, `Security Hub`, `Trusted Advisor`, `Terraform`, `draw.io`.
-* **الهدف من شغله:** ضمان وجود مصدر سجلات مركزي آمن ومشفّر غير قابل للتلاعب، وتوحيد لوحة الامتثال الأمني.
-* **من يستفيد من شغله:** **أميرة السيد وأحمد شوقي** (لتحليل السجلات وبناء التنبيهات)، **محمد الخباطي** (لمراجعة النتائج)، والإدارة غير التقنية (من خلال الـ `Executive Summary`).
-
-### 2. أميرة السيد — مهندس مصادر اللوجات والتحليل *(Log Sources & Analytics Engineer)*
-* **ماذا عملت:** فعّلت سجلات الشبكة والوصول وموازن الأحمال (`VPC Flow`, `S3 Access`, `ALB Logs`)، وبنت بيئة استعلام سريعة عبر `Athena`، وشغّلت `Inspector` و `Macie` لاكتشاف الثغرات والبيانات الحساسة، وجمعت الأدلة وبنت الخط الزمني (`Timeline`) وحسبت مؤشرات `MTTD/MTTR`.
-* **التقنيات المستخدمة:** `VPC Flow Logs`, `S3 Access Logs`, `ALB/ELB Logs`, `Amazon Athena`, `AWS Glue`, `SQL`, `Amazon Inspector`, `Amazon Macie`, `Terraform`.
-* **الهدف من شغلها:** تحويل السجلات الخام إلى إجابات تحقيق دقيقة (من؟ ومتى؟ ومن أين؟ وماذا فعل؟) وقياس كفاءة سرعة الاكتشاف والاستجابة.
-* **من يستفيد من شغلها:** **أحمد شوقي** (لتطوير قواعد الاكتشاف)، **محمد الخباطي** (لبناء تحليل السبب الجذري `RCA`)، و**نوران طارق** (لتوثيق الأدلة ومقارنة الأداء قبل وبعد الأتمتة).
-
-### 3. أحمد شوقي — مهندس الاكتشاف والمراقبة *(قائد الأسبوع 2)*
-* **ماذا عمل:** ربط السجلات بـ `CloudWatch` و `AWS Config`، وفعّل منظومة الاكتشاف الذكي (`GuardDuty` و `Detective`) وقواعد الامتثال، ونفّذ سيناريو احتواء المفاتيح المسربة (`Exposed Access Keys`)، وبنى أتمتة الرد الفوري عليها.
-* **التقنيات المستخدمة:** `CloudWatch (Logs, Metric Filters, Alarms)`, `AWS Config`, `GuardDuty`, `Detective`, `SNS`, `EventBridge`, `Lambda (Python)`, `Terraform`.
-* **الهدف من شغله:** تحويل السجلات الصامتة إلى تنبيهات استباقية فورية وتقليص زمن احتواء تسريب بيانات الاعتماد إلى ثوانٍ.
-* **من يستفيد من شغله:** **محمد الخباطي ومروان سعداوي** (لفرز التنبيهات وربطها بـ `MITRE ATT&CK`)، و**نوران طارق** (لدمج أتمتة المفاتيح في منظومة الـ `SOAR` والعرض العملي).
-
-### 4. محمد الخباطي — قائد الاستجابة والتحقيق الجنائي *(قائد الأسبوع 3)*
-* **ماذا عمل:** وضع منهجية الاستجابة المعتمدة (`NIST SP 800-61`) وقوالب العمل، وفرز التنبيهات وربطها بمصفوفة `MITRE ATT&CK`، وقاد سيناريو اختراق خادم `EC2` والتحقيق الجنائي، وكتب تحليل السبب الجذري (`RCA`) والتقرير التقني النهائي والدروس المستفادة.
-* **التقنيات المستخدمة:** `NIST SP 800-61`, `MITRE ATT&CK`, `EC2 / EBS Snapshots`, `Security Groups & NACLs`, `Detective`, `Volatility`, `The Sleuth Kit`, `Athena`.
-* **الهدف من شغله:** احتواء الاختراقات وفق تسلسل جنائي يحمي الأدلة الرقمية من التلف، وفهم الجذور الحقيقية للحوادث لمنع تكرارها.
-* **من يستفيد من شغله:** **جميع أعضاء الفريق** (للالتزام بالمنهجية والـ Playbooks)، **نوران طارق** (لتحويل خطوات الاحتواء اليدوية إلى أتمتة)، والجهات الفنية والإدارية (من خلال التقرير التقني والـ `RCA`).
-
-### 5. نوران طارق — مهندس الأتمتة ومنسق المشروع *(قائد الأسبوع 4)*
-* **ماذا عملت:** أسست البنية التحتية المشتركة (`IaC`) والصلاحيات وقوالب التوثيق، وجمّعت `Detection Baseline`، وأدارت مخزن الأدلة وتوثيق سلسلة الحيازة (`Chain of Custody`)، وبنت سكربتات الاحتواء (`containment_forensics.sh`) وتحسينات جمع بيانات الذاكرة وتوليد التقارير عبر `SSM`، وطوّرت منظومة الأتمتة (`SOAR` و `lambda_remediation.py`) وقادت العرض العملي (`Demo`) والتجميع النهائي.
-* **التقنيات المستخدمة:** `Terraform`, `Python (boto3)`, `AWS Lambda`, `EventBridge`, `SSM (Run Command & Automation)`, `Step Functions`, `Bash`, `Git`.
-* **الهدف من شغلها:** توحيد بيئة العمل، ضمان سلامة الأدلة رقمياً، أتمتة الاستجابة للحوادث بالكامل، وإخراج المشروع كمنتج متكامل وجاهز للعرض.
-* **من يستفيد من شغلها:** **جميع أعضاء الفريق** (بدءاً من البنية المشتركة وحتى العرض النهائي)، **محمد الخباطي وأميرة السيد** (من خلال سكربتات جمع الأدلة والتقارير الآلية)، ولجنة التقييم والجهات المستفيدة.
+- الخيارات المكتوب بجانبها "اختياري" غير منشورة بالإعداد الافتراضي.
+- وحدة كشف التهديدات `modules/week2` معلّقة.
+- جمع الأدلة لا يشمل RAM dump.
+- ALB الخاص بالمشروع 4 للسجلات فقط، من غير listener.
+- فحص Checkov لا يوقف الـ pipeline.
+- المشروع معمل تعليمي، وليس إعداداً جاهزاً لبيئة إنتاج.
